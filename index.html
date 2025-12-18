@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>机票盲盒 · 探索未知旅程</title>
+    <style>
+        /* 这里整合了 A/B/C 三组通用的样式 */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: "Microsoft YaHei", sans-serif;
+            background: linear-gradient(135deg, #0d1b3e 0%, #1a2b5e 100%);
+            color: #333; min-height: 100vh; display: flex; flex-direction: column;
+            align-items: center; justify-content: center; padding: 20px; overflow-x: hidden; position: relative;
+        }
+        body::before {
+            content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background-image: radial-gradient(white, rgba(255,255,255,.2) 2px, transparent 40px);
+            background-size: 550px 550px; opacity: 0.3; pointer-events: none;
+        }
+        .container { width: 100%; max-width: 500px; z-index: 10; }
+        .main-card { background: #fff; border-radius: 24px; padding: 30px; box-shadow: 0 20px 50px rgba(0,0,0,0.3); }
+        .scroll-container { height: 180px; overflow: hidden; margin: 20px 0; background: #f8f9fa; border-radius: 16px; position: relative; }
+        #scroll-content { display: flex; transition: transform 18s cubic-bezier(0.1, 0, 0.1, 1); }
+        .final-card { display: none; margin-top: 20px; padding: 20px; background: #fff9db; border: 2px solid #fab005; border-radius: 15px; }
+        .final-card.show { display: block; animation: fadeInUp 0.8s both; }
+        .btn-action { width: 100%; padding: 15px; border: none; border-radius: 12px; background: #3f85fa; color: white; font-size: 18px; cursor: pointer; margin-top: 20px; display: none; }
+        @keyframes fadeInUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+    <div class="container" id="mainContainer">
+        <header style="text-align: center; color: white; margin-bottom: 20px;">
+            <h1 id="pageTitle">正在匹配旅程...</h1>
+            <p id="pageSubtitle">系统正在为您进行个性化推荐</p>
+        </header>
+
+        <div class="main-card">
+            <div class="scroll-container">
+                <div id="scroll-content">
+                    </div>
+            </div>
+            
+            <div id="interactionZone">
+                <p id="statusMsg" style="text-align: center; color: #666;">系统初始化中...</p>
+                <button id="interactBtn" class="btn-action">点击开始筛选</button>
+            </div>
+
+            <div id="finalCard" class="final-card">
+                <h3 id="destTitle">恭喜！您的专属目的地已生成</h3>
+                <p id="destInfo" style="margin-top:10px; font-size: 24px; font-weight: bold; color: #e67e22;"></p>
+                <p style="margin-top:10px; color: #7f8c8d; font-size: 14px;">已为您锁定最优价格及权益</p>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://app.credamo.com/credamo/js/credamo_embed.min.js"></script>
+
+    <script>
+        // 1. 实验变量定义
+        const groups = ["1", "2", "3"]; // 1:A组(自动), 2:B组(低交互), 3:C组(高交互)
+        const currentLevel = groups[Math.floor(Math.random() * groups.length)];
+        console.log("当前被试分配至组别：" + currentLevel);
+
+        // 2. 模拟目的地数据
+        const destinations = ["三亚 🌴", "大理 🏔️", "成都 🐼", "西安 🕌", "青岛 🌊"];
+        const selectedDest = destinations[Math.floor(Math.random() * destinations.length)];
+
+        // 3. 初始化页面逻辑
+        window.onload = function() {
+            initScrollContent();
+            setupGroupLogic();
+            
+            // 初始化见数 SDK
+            window.credamoEmbed.initStyle();
+            window.credamoEmbed.initSurvey({
+                "displayType": 1, // 弹窗模式
+                "isAnswerLimit": true,
+                "queryTable": [
+                    {
+                        "name": "manipulation_level",
+                        "key": "level",
+                        "value": currentLevel // 这里动态传入 1, 2, 或 3
+                    }
+                ],
+                "answerUrl": "https://www.credamo.com/answer.html#/s/qqaEVvano", // 您提供的问卷链接
+                "onClose": function() { console.log('Survey closed'); }
+            });
+        };
+
+        function setupGroupLogic() {
+            const btn = document.getElementById('interactBtn');
+            const status = document.getElementById('statusMsg');
+            const title = document.getElementById('pageTitle');
+
+            if (currentLevel === "1") {
+                // A组：全自动版
+                title.innerText = "正在为您匹配旅程...";
+                status.innerText = "正在扫描全网实时价格...";
+                setTimeout(startAnimation, 1500);
+            } 
+            else if (currentLevel === "2") {
+                // B组：低交互（仅提示系统处理中）
+                title.innerText = "系统分析中...";
+                status.innerText = "已识别您的偏好，系统计算中...";
+                setTimeout(startAnimation, 3000);
+            }
+            else {
+                // C组：高交互（必须点击按钮触发）
+                title.innerText = "请开启您的盲盒";
+                status.innerText = "请点击下方按钮，开始手动排除不感兴趣的方案";
+                btn.style.display = "block";
+                btn.onclick = function() {
+                    btn.style.display = "none";
+                    status.innerText = "正在根据您的点击偏好进行筛选...";
+                    startAnimation();
+                };
+            }
+        }
+
+        function initScrollContent() {
+            const container = document.getElementById('scroll-content');
+            // 循环生成一些占位卡片
+            for(let i=0; i<30; i++) {
+                const card = document.createElement('div');
+                card.style.cssText = "min-width: 150px; height: 140px; background: #eee; margin: 20px; border-radius: 10px; display: flex; align-items: center; justify-content: center;";
+                card.innerText = destinations[i % destinations.length];
+                container.appendChild(card);
+            }
+        }
+
+        function startAnimation() {
+            const scroller = document.getElementById('scroll-content');
+            scroller.style.transform = "translateX(-2000px)"; // 模拟滚动动画
+            
+            // 动画结束后展示结果
+            setTimeout(() => {
+                document.getElementById('destInfo').innerText = selectedDest;
+                document.getElementById('finalCard').classList.add('show');
+                document.getElementById('statusMsg').innerText = "筛选完成！";
+                
+                // 关键点：动画结束 2 秒后，自动弹出问卷
+                setTimeout(triggerSurvey, 2000);
+            }, 18000); // 与 CSS 中的 18s 匹配
+        }
+
+        function triggerSurvey() {
+            console.log("实验结束，弹出问卷。组别：" + currentLevel);
+            // 调用见数 SDK 的弹出方法
+            if (window.credamoEmbed && window.credamoEmbed.showSurvey) {
+                window.credamoEmbed.showSurvey();
+            }
+        }
+    </script>
+</body>
+</html>
